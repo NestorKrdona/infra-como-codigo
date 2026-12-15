@@ -1,0 +1,293 @@
+{
+ "Description": "Merkiai respaldos S3 (dev) · HU-517",
+ "Resources": {
+  "BackupsKeyD4DFD2DB": {
+   "Type": "AWS::KMS::Key",
+   "Properties": {
+    "Description": "Merkiai dev · cifrado de respaldos S3 (HU-517)",
+    "EnableKeyRotation": true,
+    "KeyPolicy": {
+     "Statement": [
+      {
+       "Action": "kms:*",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::Join": [
+          "",
+          [
+           "arn:",
+           {
+            "Ref": "AWS::Partition"
+           },
+           ":iam::",
+           {
+            "Ref": "AWS::AccountId"
+           },
+           ":root"
+          ]
+         ]
+        }
+       },
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/BackupsKey/Resource"
+   }
+  },
+  "BackupsKeyAlias55387817": {
+   "Type": "AWS::KMS::Alias",
+   "Properties": {
+    "AliasName": "alias/merkiai-dev-backups",
+    "TargetKeyId": {
+     "Fn::GetAtt": [
+      "BackupsKeyD4DFD2DB",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/BackupsKey/Alias/Resource"
+   }
+  },
+  "Backups9A29A52D": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketEncryption": {
+     "ServerSideEncryptionConfiguration": [
+      {
+       "BucketKeyEnabled": true,
+       "ServerSideEncryptionByDefault": {
+        "KMSMasterKeyID": {
+         "Fn::GetAtt": [
+          "BackupsKeyD4DFD2DB",
+          "Arn"
+         ]
+        },
+        "SSEAlgorithm": "aws:kms"
+       }
+      }
+     ]
+    },
+    "LifecycleConfiguration": {
+     "Rules": [
+      {
+       "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+       },
+       "ExpirationInDays": 90,
+       "Id": "respaldos",
+       "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 30
+       },
+       "Prefix": "backups/",
+       "Status": "Enabled",
+       "Transitions": [
+        {
+         "StorageClass": "STANDARD_IA",
+         "TransitionInDays": 30
+        }
+       ]
+      }
+     ]
+    },
+    "OwnershipControls": {
+     "Rules": [
+      {
+       "ObjectOwnership": "BucketOwnerEnforced"
+      }
+     ]
+    },
+    "PublicAccessBlockConfiguration": {
+     "BlockPublicAcls": true,
+     "BlockPublicPolicy": true,
+     "IgnorePublicAcls": true,
+     "RestrictPublicBuckets": true
+    },
+    "VersioningConfiguration": {
+     "Status": "Enabled"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/Backups/Resource"
+   }
+  },
+  "BackupsPolicy374D03D2": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "Backups9A29A52D"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "Bool": {
+         "aws:SecureTransport": "false"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": {
+        "AWS": "*"
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "Backups9A29A52D",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "Backups9A29A52D",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/Backups/Policy/Resource"
+   }
+  },
+  "BackupsWriter52D7086C": {
+   "Type": "AWS::IAM::User",
+   "Properties": {
+    "UserName": "merkiai-dev-backups"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/BackupsWriter/Resource"
+   }
+  },
+  "BackupsWriterDefaultPolicyF8CE4499": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "Backups9A29A52D",
+            "Arn"
+           ]
+          },
+          "/backups/*"
+         ]
+        ]
+       }
+      },
+      {
+       "Action": [
+        "kms:Decrypt",
+        "kms:GenerateDataKey"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "BackupsKeyD4DFD2DB",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "BackupsWriterDefaultPolicyF8CE4499",
+    "Users": [
+     {
+      "Ref": "BackupsWriter52D7086C"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/BackupsWriter/DefaultPolicy/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/0WKvQrCMBRGn6V7cpWU4qyODoriLDGNcJs0ld7EUkLeXdIUOp3z/QgQhwb2lZyIq9Zwi2+IDy+VYXKiVzQ9QbzomZ0/LuNoUVIOiyRGNcRTUEb7XK5WcBssqnmrS04MZQ/xSXrM08LtuX5S9mvw3+ATc0OroaPdTwgQNTRVR4h8DM5jr+Fe+AfwFZFZyAAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiStorage-dev/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "BackupsBucket": {
+   "Description": "Bucket de respaldos",
+   "Value": {
+    "Ref": "Backups9A29A52D"
+   }
+  },
+  "BackupsWriterUser": {
+   "Description": "Usuario IAM de respaldos; crear su access key a mano",
+   "Value": {
+    "Ref": "BackupsWriter52D7086C"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

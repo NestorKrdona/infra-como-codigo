@@ -1,0 +1,29 @@
+{
+  "name": "@merkiai/infra-aws",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AWS CDK \u00b7 infraestructura de Merkiai por entorno: KMS + IAM del vault (HU-362) y S3 de respaldos + rol OIDC de cdk diff (HU-517). Standalone, fuera del workspace.",
+  "bin": {
+    "kms-vault": "bin/app.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.19.43",
+    "aws-cdk": "^2.160.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.160.0",
+    "constructs": "^10.3.0"
+  }
+}

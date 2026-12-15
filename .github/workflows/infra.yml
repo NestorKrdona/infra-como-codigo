@@ -1,0 +1,99 @@
+name: Infra
+
+# Infraestructura AWS como código (carpeta cdk/, AWS CDK).
+# - Cada PR a main y cada push a main que toque cdk/: pruebas de los stacks +
+#   `cdk synth` de todos los entornos. Es el check «Infra · CDK synth y pruebas»
+#   que exige la protección de `main`.
+# - Si el repositorio tiene la variable `AWS_CDK_DIFF_ROLE_ARN` (rol OIDC de solo
+#   lectura, stack MerkiaiCiDiff), además corre `cdk diff` contra lo desplegado y
+#   lo publica en el PR. Semanal: deriva (drift) de producción.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['cdk/**', '.github/workflows/infra.yml']
+  schedule:
+    - cron: '17 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synth:
+    name: Infra · CDK synth y pruebas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+      - run: npm ci
+      - name: Type-check
+        run: npx tsc --noEmit -p .
+      - name: Pruebas de los stacks (aserciones sobre el template)
+        run: npm test -- --ci
+      - name: cdk synth (test · dev · prod)
+        run: |
+          for e in test dev prod; do npx cdk synth -c env=$e -c githubRepo=${{ github.repository }} --quiet; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdk-templates
+          path: cdk/cdk.out/*.template.json
+          retention-days: 14
+
+  diff:
+    name: Infra · cdk diff
+    needs: synth
+    if: vars.AWS_CDK_DIFF_ROLE_ARN != '' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_CDK_DIFF_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: cdk diff
+        id: diff
+        run: |
+          ENVS="${{ github.event_name == 'schedule' && 'prod' || 'test prod' }}"
+          : > diff.txt; drift=0
+          for e in $ENVS; do
+            echo "## $e" >> diff.txt
+            if ! npx cdk diff -c env=$e --fail "MerkiaiKmsVault-$e" "MerkiaiStorage-$e" >> diff.txt 2>&1; then drift=1; fi
+          done
+          echo "drift=$drift" >> "$GITHUB_OUTPUT"
+      - name: Publicar el diff en el PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            const body = '### cdk diff (HU-517)\n```\n' + fs.readFileSync('cdk/diff.txt', 'utf8').slice(0, 60000) + '\n```'
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body })
+      - name: Deriva en producción
+        if: github.event_name == 'schedule' && steps.diff.outputs.drift == '1'
+        run: |
+          echo "::warning::La infraestructura de producción difiere del código (deriva)."
+          exit 1

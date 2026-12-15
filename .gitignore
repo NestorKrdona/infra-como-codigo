@@ -1,0 +1,4 @@
+node_modules/
+cdk/node_modules/
+cdk/cdk.out/
+.DS_Store

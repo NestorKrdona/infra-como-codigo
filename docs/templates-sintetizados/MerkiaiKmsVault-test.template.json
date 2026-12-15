@@ -1,0 +1,168 @@
+{
+ "Description": "Merkiai KMS vault (test) · HU-362/ADR-007",
+ "Resources": {
+  "TenantSecretsKey8677A5FA": {
+   "Type": "AWS::KMS::Key",
+   "Properties": {
+    "Description": "Merkiai test · KEK para el EnvelopeVault (HU-362/ADR-007)",
+    "EnableKeyRotation": true,
+    "KeyPolicy": {
+     "Statement": [
+      {
+       "Action": "kms:*",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::Join": [
+          "",
+          [
+           "arn:",
+           {
+            "Ref": "AWS::Partition"
+           },
+           ":iam::",
+           {
+            "Ref": "AWS::AccountId"
+           },
+           ":root"
+          ]
+         ]
+        }
+       },
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "RotationPeriodInDays": 365
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiKmsVault-test/TenantSecretsKey/Resource"
+   }
+  },
+  "TenantSecretsKeyAlias9DE14B4F": {
+   "Type": "AWS::KMS::Alias",
+   "Properties": {
+    "AliasName": "alias/merkiai-test-tenant-secrets",
+    "TargetKeyId": {
+     "Fn::GetAtt": [
+      "TenantSecretsKey8677A5FA",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiKmsVault-test/TenantSecretsKey/Alias/Resource"
+   }
+  },
+  "VaultUser6C41959D": {
+   "Type": "AWS::IAM::User",
+   "Properties": {
+    "UserName": "merkiai-test-vault"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiKmsVault-test/VaultUser/Resource"
+   }
+  },
+  "VaultUserDefaultPolicyA71EA6D6": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "kms:Decrypt",
+        "kms:DescribeKey",
+        "kms:Encrypt",
+        "kms:GenerateDataKey"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "TenantSecretsKey8677A5FA",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "VaultUserDefaultPolicyA71EA6D6",
+    "Users": [
+     {
+      "Ref": "VaultUser6C41959D"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiKmsVault-test/VaultUser/DefaultPolicy/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/yWKywrCMBBFv6X7ZJRIcS0uXSiKaxnTCNM8WjqJRUL+XZKuzrmHq0Ade9h3uLLUg5WO3pAfEbUVuPIrW8+QL+Ynzp9QcXKEXEeTIgg95CebpbbG2+RIt/9mpVS/pjinWESYBgMj775KgTpA341MJJcUInkD941/egnl+JUAAAA="
+   },
+   "Metadata": {
+    "aws:cdk:path": "MerkiaiKmsVault-test/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "KeyArn": {
+   "Description": "ARN de la KEK (para referencia; el console usa el alias)",
+   "Value": {
+    "Fn::GetAtt": [
+     "TenantSecretsKey8677A5FA",
+     "Arn"
+    ]
+   }
+  },
+  "KeyAlias": {
+   "Description": "Alias de la KEK",
+   "Value": "alias/merkiai-test-tenant-secrets"
+  },
+  "VaultUserName": {
+   "Description": "Usuario IAM; crear su access key a mano (ver README)",
+   "Value": {
+    "Ref": "VaultUser6C41959D"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

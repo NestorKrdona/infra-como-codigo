@@ -1,0 +1,9 @@
+    ✓ KEK con rotación y alias por entorno (1464 ms)
+    ✓ el usuario del vault no tiene permisos comodín (102 ms)
+    ✓ prod retiene la llave; no-prod permite limpieza (107 ms)
+    ✓ privado, cifrado con KMS, versionado y solo TLS (53 ms)
+    ✓ retención por entorno en el ciclo de vida (97 ms)
+    ✓ el usuario de respaldos solo escribe y lee bajo backups/ (no borra) (52 ms)
+    ✓ solo lo asume el repositorio indicado por OIDC (241 ms)
+    ✓ rechaza un repositorio mal escrito (7 ms)
+Tests:       8 passed, 8 total
